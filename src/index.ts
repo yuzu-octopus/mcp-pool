@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { mkdirSync, rmSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
-import { createServer, type Server as NetServer } from "node:net";
+import { createServer } from "node:net";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -286,17 +286,25 @@ async function runProxy(loaded: LoadedConfig, verbose: boolean): Promise<void> {
 	const cleanupProxy = () => {
 		try {
 			process.stdin.unpipe(socket);
-		} catch {}
+		} catch {
+			/* best-effort teardown */
+		}
 		try {
 			const s = process.stdin as unknown as { destroy?: () => void };
 			s.destroy?.();
-		} catch {}
+		} catch {
+			/* best-effort teardown */
+		}
 		try {
 			socket.unpipe(process.stdout);
-		} catch {}
+		} catch {
+			/* best-effort teardown */
+		}
 		try {
 			socket.end();
-		} catch {}
+		} catch {
+			/* best-effort teardown */
+		}
 	};
 	await new Promise<void>((resolve) => {
 		// Agent going away (stdin EOF) ends the daemon-side session.
@@ -304,7 +312,9 @@ async function runProxy(loaded: LoadedConfig, verbose: boolean): Promise<void> {
 			stdinEnded = true;
 			try {
 				socket.end();
-			} catch {}
+			} catch {
+				/* best-effort teardown */
+			}
 		});
 		const onSocketGone = () => {
 			if (stdinEnded) {
@@ -365,7 +375,6 @@ async function runDaemon(
 	let open = 0;
 	let shuttingDown = false;
 	let idleTimer: NodeJS.Timeout | undefined;
-	let server: NetServer | undefined;
 
 	async function shutdown(): Promise<void> {
 		if (shuttingDown) return;
@@ -384,7 +393,7 @@ async function runDaemon(
 		idleTimer = setTimeout(() => void shutdown(), IDLE_GRACE_MS);
 	}
 
-	server = createServer((socket) => {
+	const server = createServer((socket) => {
 		open++;
 		clearTimeout(idleTimer);
 		socket.on("error", () => socket.destroy());

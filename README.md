@@ -94,4 +94,4 @@ scripts/verify-release.sh <v>
 
 ## Releases
 
-Each release publishes 8 packages in lockstep: 7 `@yuzu-octopus/mcp-pool-<platform>` binaries, then main (its `optionalDependencies` pins versions that must already exist). `scripts/bump-versions.sh` moves versions and pins together; `scripts/check-versions.sh` gates every publish on that. CI builds the binaries; publishing stays local.
+Each release publishes 8 packages in lockstep: 7 `@yuzu-octopus/mcp-pool-<platform>` binaries, then main (its `optionalDependencies` pins versions that must already exist). `scripts/bump-versions.sh` moves versions and pins together; `scripts/check-versions.sh` gates every publish on that. CI builds the binaries and publishes via OIDC trusted publishing; `scripts/publish-all.sh` remains the operator-local backup.

@@ -137,10 +137,14 @@ test("proxy exits non-zero when the daemon drops first", async () => {
 	} finally {
 		try {
 			child.kill();
-		} catch {}
+		} catch {
+			/* already dead */
+		}
 		try {
 			server.close();
-		} catch {}
+		} catch {
+			/* already closed */
+		}
 		rmSync(directory, { recursive: true, force: true });
 	}
 }, 30000);

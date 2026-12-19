@@ -27,7 +27,9 @@ jobs:
           registry-url: "https://npm.pkg.github.com"
           scope: "@yuzu-octopus"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      - run: bun install --frozen-lockfile
+        with:
+          bun-version: "1.5.0"
+      - run: bun ci
       - run: bun run build
       - name: Build all platform binaries
         run: scripts/build-binaries.sh "$(bun -e 'console.log((await Bun.file("package.json").json()).version)')" /tmp/mcp-pool-bins

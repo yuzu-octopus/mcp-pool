@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-// bin/mcp-pool.js — prebuilt-binary lookup shim (esbuild/biome pattern).
+// bin/mcp-pool.js — prebuilt-binary lookup shim (esbuild pattern).
 // Resolution order:
 //   1. $MCP_POOL_BINARY override (escape hatch for debugging / CI pinning)
 //   2. prebuilt platform package from optionalDependencies (lookup table)
@@ -151,7 +151,7 @@ function rebuild(rootDir) {
 	process.exit(0);
 }
 
-// One synchronous musl probe at startup (biome pattern): glibc runtimes
+// One synchronous musl probe at startup (esbuild pattern): glibc runtimes
 // report glibcVersionRuntime; musl runtimes omit it. ldd confirms.
 // Exported for the CI musl assertion (check.yml) and local docker probes.
 export function isMusl() {
@@ -239,7 +239,7 @@ function main() {
 // realpathSync: install roots are often symlinked (bunx links, pnpm store
 // links, /tmp on macOS) while the module URL is already resolved. Compare
 // resolved paths so the guard cannot fail silent (exit 0, no-op).
-let invokedAsBin = false;
+let invokedAsBin;
 try {
 	invokedAsBin =
 		typeof process.argv[1] === "string" &&

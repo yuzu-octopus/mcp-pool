@@ -513,9 +513,8 @@ describe("completion + logging + list_changed", () => {
 		const { client, server } = await startClient([alpha]);
 		try {
 			const seen: string[] = [];
-			const { ToolListChangedNotificationSchema } = await import(
-				"@modelcontextprotocol/sdk/types.js"
-			);
+			const { ToolListChangedNotificationSchema } =
+				await import("@modelcontextprotocol/sdk/types.js");
 			client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
 				seen.push("tools-changed");
 			});

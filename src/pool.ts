@@ -140,6 +140,7 @@ export class Pool {
 				if (attempt === maxKeys - 1) {
 					throw new Error(
 						`Pool "${this.name}": all ${maxKeys} key(s) failed to connect`,
+						{ cause: err },
 					);
 				}
 			}
@@ -732,9 +733,9 @@ export class Pool {
 		});
 
 		let tools: Tool[];
-		let prompts: Prompt[] = [];
-		let resources: Resource[] = [];
-		let templates: ResourceTemplate[] = [];
+		let prompts: Prompt[];
+		let resources: Resource[];
+		let templates: ResourceTemplate[];
 		try {
 			const handshake = await Promise.race([
 				client.connect(transport).then(async () => {
