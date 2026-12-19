@@ -8,6 +8,19 @@ import { Pool } from "./pool.js";
 import { buildServer } from "./server.js";
 import type { PoolConfig } from "./types.js";
 
+async function expectRejects(
+	promise: Promise<unknown>,
+	pattern: RegExp | string,
+): Promise<void> {
+	let message = "";
+	try {
+		await promise;
+	} catch (err) {
+		message = err instanceof Error ? err.message : String(err);
+	}
+	expect(message).toMatch(pattern);
+}
+
 function poolConfig(poolName: string, env: Record<string, string>): PoolConfig {
 	return {
 		command: "bun",
@@ -154,9 +167,13 @@ describe("resources passthrough", () => {
 		await alpha.start();
 		const { client, server } = await startClient([alpha]);
 		try {
-			await expect(client.readResource({ uri: "exa://nope" })).rejects.toThrow(
-				/Unknown resource/,
-			);
+			let threw = false;
+			try {
+				await client.readResource({ uri: "exa://nope" });
+			} catch (err) {
+				threw = err instanceof Error && /Unknown resource/.test(err.message);
+			}
+			expect(threw).toBe(true);
 		} finally {
 			await closeAll([alpha], client, server);
 		}
@@ -179,9 +196,10 @@ describe("resources passthrough", () => {
 		await alpha.start();
 		const { client, server } = await startClient([alpha]);
 		try {
-			await expect(
+			await expectRejects(
 				client.subscribeResource({ uri: "exa://nope" }),
-			).rejects.toThrow(/Unknown resource/);
+				/Unknown resource/,
+			);
 		} finally {
 			await closeAll([alpha], client, server);
 		}
@@ -322,9 +340,10 @@ describe("prompts passthrough", () => {
 		await alpha.start();
 		const { client, server } = await startClient([alpha]);
 		try {
-			await expect(
+			await expectRejects(
 				client.getPrompt({ name: "nope__summarize" }),
-			).rejects.toThrow(/Unknown pool/);
+				/Unknown pool/,
+			);
 		} finally {
 			await closeAll([alpha], client, server);
 		}
@@ -335,7 +354,8 @@ describe("prompts passthrough", () => {
 		await alpha.start();
 		const { client, server } = await startClient([alpha]);
 		try {
-			await expect(client.getPrompt({ name: "alpha__nope" })).rejects.toThrow(
+			await expectRejects(
+				client.getPrompt({ name: "alpha__nope" }),
 				/Unknown prompt/,
 			);
 		} finally {
@@ -348,7 +368,8 @@ describe("prompts passthrough", () => {
 		await alpha.start();
 		const { client, server } = await startClient([alpha]);
 		try {
-			await expect(client.getPrompt({ name: "summarize" })).rejects.toThrow(
+			await expectRejects(
+				client.getPrompt({ name: "summarize" }),
 				/Invalid prompt name/,
 			);
 		} finally {
@@ -434,12 +455,13 @@ describe("completion + logging + list_changed", () => {
 		await alpha.start();
 		const { client, server } = await startClient([alpha]);
 		try {
-			await expect(
+			await expectRejects(
 				client.complete({
 					ref: { type: "ref/prompt", name: "nope__summarize" },
 					argument: { name: "text", value: "x" },
 				}),
-			).rejects.toThrow(/Unknown pool/);
+				/Unknown pool/,
+			);
 		} finally {
 			await closeAll([alpha], client, server);
 		}
@@ -450,12 +472,13 @@ describe("completion + logging + list_changed", () => {
 		await alpha.start();
 		const { client, server } = await startClient([alpha]);
 		try {
-			await expect(
+			await expectRejects(
 				client.complete({
 					ref: { type: "ref/resource", uri: "exa://nope" },
 					argument: { name: "q", value: "x" },
 				}),
-			).rejects.toThrow(/Unknown resource/);
+				/Unknown resource/,
+			);
 		} finally {
 			await closeAll([alpha], client, server);
 		}
@@ -568,9 +591,10 @@ describe("session teardown + routing robustness (review findings)", () => {
 			// Template-concrete URIs miss the map and fall back to the owning
 			// pool via template match; the upstream itself then rejects the
 			// read, and its error is relayed verbatim.
-			await expect(
+			await expectRejects(
 				client.readResource({ uri: "exa://docs/123" }),
-			).rejects.toThrow("MCP error -32602: Resource exa://docs/123 not found");
+				"MCP error -32602: Resource exa://docs/123 not found",
+			);
 		} finally {
 			await closeAll([alpha], client, server);
 		}
@@ -630,17 +654,19 @@ describe("failover ownership (007-A)", () => {
 		const spawned: number[] = [];
 		const closed: number[] = [];
 		const indices = new Map<Client, number>();
-		state.spawnUpstream = async (keyIndex) => {
+		state.spawnUpstream = (keyIndex) => {
 			spawned.push(keyIndex);
 			state.cursor = keyIndex;
 			state.client = {
-				callTool: keyIndex === 0 ? failingCall : async () => success,
+				callTool: keyIndex === 0 ? failingCall : () => Promise.resolve(success),
 			} as unknown as Client;
 			indices.set(state.client, keyIndex);
+			return Promise.resolve();
 		};
-		state.closeCurrent = async () => {
+		state.closeCurrent = () => {
 			if (state.client) closed.push(indices.get(state.client) as number);
 			state.client = undefined;
+			return Promise.resolve();
 		};
 		return { pool, state, spawned, closed };
 	}
@@ -751,7 +777,8 @@ describe("failover ownership (007-A)", () => {
 			throw new McpError(ErrorCode.InvalidParams, "Unknown tool: nope");
 		});
 		await pool.start();
-		await expect(pool.routeCall("nope", {})).rejects.toThrow(
+		await expectRejects(
+			pool.routeCall("nope", {}),
 			"MCP error -32602: Unknown tool: nope",
 		);
 		expect(spawned).toEqual([0]);

@@ -254,12 +254,12 @@ export function pipedBodyWithFinish(
 	body: ReadableStream<Uint8Array>,
 	finish: () => void,
 ): ReadableStream<Uint8Array> {
-	const passthrough = new TransformStream({
+	const passthrough = new TransformStream<Uint8Array, Uint8Array>({
 		flush: () => {
 			finish();
 		},
 	});
-	const readable = passthrough.readable as ReadableStream<Uint8Array>;
+	const readable = passthrough.readable;
 	const origCancel = readable.cancel.bind(readable);
 	readable.cancel = (reason?: unknown) => {
 		finish();
@@ -343,9 +343,9 @@ async function runLocal(loaded: LoadedConfig, verbose: boolean): Promise<void> {
 		await Promise.allSettled(pools.map((p) => p.close()));
 		process.exit(0);
 	};
-	process.on("SIGINT", shutdown);
-	process.on("SIGTERM", shutdown);
-	process.stdin.on("end", shutdown);
+	process.on("SIGINT", () => void shutdown());
+	process.on("SIGTERM", () => void shutdown());
+	process.stdin.on("end", () => void shutdown());
 }
 
 /**

@@ -35,7 +35,7 @@ test("redactSecrets hides exact configured values", () => {
 
 test("pipedBodyWithFinish finishes on success", async () => {
 	let done = false;
-	const src = new ReadableStream({
+	const src = new ReadableStream<Uint8Array>({
 		start(c) {
 			c.enqueue(new TextEncoder().encode("hello"));
 			c.close();
@@ -52,7 +52,7 @@ test("pipedBodyWithFinish finishes on success", async () => {
 
 test("pipedBodyWithFinish finishes on mid-stream error", async () => {
 	let done = false;
-	const src = new ReadableStream({
+	const src = new ReadableStream<Uint8Array>({
 		start(c) {
 			c.enqueue(new TextEncoder().encode("part"));
 			c.error(new Error("boom"));
@@ -61,14 +61,20 @@ test("pipedBodyWithFinish finishes on mid-stream error", async () => {
 	const out = pipedBodyWithFinish(src, () => {
 		done = true;
 	});
-	await expect(new Response(out).text()).rejects.toThrow();
+	let threw = false;
+	try {
+		await new Response(out).text();
+	} catch {
+		threw = true;
+	}
+	expect(threw).toBe(true);
 	await new Promise((r) => setTimeout(r, 10));
 	expect(done).toBe(true);
 });
 
 test("pipedBodyWithFinish finishes on cancel", async () => {
 	let done = false;
-	const src = new ReadableStream({
+	const src = new ReadableStream<Uint8Array>({
 		start(c) {
 			c.enqueue(new TextEncoder().encode("x"));
 		},

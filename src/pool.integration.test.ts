@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createServer, type Server as HttpServer } from "node:http";
+import {
+	createServer,
+	type IncomingMessage,
+	type Server as HttpServer,
+	type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -97,7 +102,13 @@ describe("Pool startup", () => {
 				],
 			}),
 		);
-		await expect(pool.start()).rejects.toThrow(/failed to connect/i);
+		let startError = "";
+		try {
+			await pool.start();
+		} catch (err) {
+			startError = err instanceof Error ? err.message : String(err);
+		}
+		expect(startError).toMatch(/failed to connect/i);
 	});
 
 	test("detects tool mismatch on failover", async () => {
@@ -289,11 +300,16 @@ async function startMockHttpMcp(
 		| { status: number; body: string }
 		| { content: Array<{ type: "text"; text: string }>; isError?: boolean },
 ): Promise<{ url: string; close: () => Promise<void> }> {
-	const httpServer: HttpServer = createServer(async (req, res) => {
+	const handleRequest = async (
+		req: IncomingMessage,
+		res: ServerResponse,
+	): Promise<void> => {
 		const chunks: Buffer[] = [];
 		for await (const chunk of req) chunks.push(chunk as Buffer);
 		const rawBody = Buffer.concat(chunks).toString("utf-8");
-		const parsed = rawBody ? JSON.parse(rawBody) : undefined;
+		const parsed = (rawBody ? JSON.parse(rawBody) : undefined) as
+			| { method?: string; id?: unknown; params?: { name?: unknown } }
+			| undefined;
 
 		if (
 			parsed?.method === "tools/call" &&
@@ -352,6 +368,9 @@ async function startMockHttpMcp(
 		});
 		await mcp.connect(transport);
 		await transport.handleRequest(req, res, parsed);
+	};
+	const httpServer: HttpServer = createServer((req, res) => {
+		void handleRequest(req, res);
 	});
 
 	const ready = Promise.withResolvers<void>();
@@ -401,7 +420,12 @@ describe("Pool HTTP transport (007-C)", () => {
 				};
 			}
 			return {
-				content: [{ type: "text", text: `ok:${headers["x-custom"]}:${key}` }],
+				content: [
+					{
+						type: "text",
+						text: `ok:${String(headers["x-custom"] ?? "")}:${key}`,
+					},
+				],
 			};
 		});
 		cleanups.push(mock.close);
@@ -471,11 +495,14 @@ describe("Pool HTTP transport (007-C)", () => {
 describe("list_changed refresh and secret redaction (hardening)", () => {
 	test("notification re-lists the affected catalog from the live client", async () => {
 		const lateTools: Array<{ name: string; description: string }> = [];
-		const httpServer: HttpServer = createServer(async (req, res) => {
+		const handleRequest = async (
+			req: IncomingMessage,
+			res: ServerResponse,
+		): Promise<void> => {
 			const chunks: Buffer[] = [];
 			for await (const chunk of req) chunks.push(chunk as Buffer);
 			const rawBody = Buffer.concat(chunks).toString("utf-8");
-			const parsed = rawBody ? JSON.parse(rawBody) : undefined;
+			const parsed: unknown = rawBody ? JSON.parse(rawBody) : undefined;
 			const mcp = new Server(
 				{ name: "mutable-mock", version: "0.1.0" },
 				{ capabilities: { tools: {} } },
@@ -502,6 +529,9 @@ describe("list_changed refresh and secret redaction (hardening)", () => {
 			});
 			await mcp.connect(transport);
 			await transport.handleRequest(req, res, parsed);
+		};
+		const httpServer: HttpServer = createServer((req, res) => {
+			void handleRequest(req, res);
 		});
 		const ready = Promise.withResolvers<void>();
 		httpServer.listen(0, "127.0.0.1", () => ready.resolve());

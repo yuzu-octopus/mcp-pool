@@ -40,9 +40,10 @@ function makeConfig(): Harness {
 	return {
 		configFile,
 		socket,
-		cleanup: async () => {
+		cleanup: () => {
 			rmSync(upstreamCount, { force: true });
 			rmSync(directory, { recursive: true, force: true });
+			return Promise.resolve();
 		},
 	};
 }
@@ -262,7 +263,13 @@ test("daemon startup failure surfaces the real reason, fast", async () => {
 		const startedAt = Date.now();
 		// Must reject. Spinning to the start timeout instead of a fast reject
 		// means the status file is not being written or read.
-		await expect(client.connect(transport)).rejects.toThrow();
+		let connectThrew = false;
+		try {
+			await client.connect(transport);
+		} catch {
+			connectThrew = true;
+		}
+		expect(connectThrew).toBe(true);
 		const elapsed = Date.now() - startedAt;
 		expect(elapsed).toBeLessThan(8_000);
 

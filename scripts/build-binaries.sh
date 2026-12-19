@@ -10,6 +10,14 @@
 #   + --bytecode    94,130,018 bytes (+5%)
 # So plain --minify (same flags as the old postinstall) is the default:
 # --trim saves nothing, --bytecode costs 5%.
+#
+# AOT rejected for release builds (measured 2026-12-19, Bun 1.5.0,
+# darwin-arm64): `bun compile` halves the exe (133.5MB -> 66.0MB) and
+# --version startup 30.8ms -> 14.8ms, but it cannot cross-compile
+# ("bun compile can't cross-compile. It only builds for the platform it
+# runs on"). This script cross-compiles all 7 targets from one host, so
+# release stays plain --compile. AOT is used only by --rebuild in
+# bin/mcp-pool.js, which is host-native by construction.
 set -eu
 VERSION="$1"; OUT="$2"
 cd -- "$(dirname -- "$0")/.."

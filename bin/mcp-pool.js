@@ -50,6 +50,8 @@ const BUN_TARGETS = {
 // --rebuild: compile the binary for THIS platform in place and exit.
 // Early exit like --help: no config load, no daemon. Prints the output
 // path on success so the next invocation picks it up via the table above.
+// Uses `bun compile` (AOT): host-native by construction, and bun compile
+// cannot cross-compile, which is exactly the constraint here.
 function rebuild(rootDir) {
 	const key = platformKey();
 	const target = BUN_TARGETS[key];
@@ -86,8 +88,8 @@ function rebuild(rootDir) {
 		console.error(
 			`mcp-pool --rebuild: no platform package installed for ${key}. ` +
 				`Reinstall (optionalDependencies), or build manually ` +
-				`(bun build --compile --minify --target ${target} src/index.ts ` +
-				`--outfile <path>) and export MCP_POOL_BINARY=<path>.`,
+				`(bun compile --minify src/index.ts --outfile <path>) and ` +
+				`export MCP_POOL_BINARY=<path>.`,
 		);
 		process.exit(1);
 	}
@@ -106,16 +108,7 @@ function rebuild(rootDir) {
 	const tmp = join(outDir, `.${entry[1]}.rebuild-${process.pid}`);
 	const build = spawnSync(
 		"bun",
-		[
-			"build",
-			"--compile",
-			"--minify",
-			"--target",
-			target,
-			src,
-			"--outfile",
-			tmp,
-		],
+		["compile", "--minify", "--target", target, src, "--outfile", tmp],
 		{ encoding: "utf8" },
 	);
 	if (build.error?.code === "ENOENT") {
@@ -191,7 +184,12 @@ function isExecutable(path) {
 }
 
 function run(target, targetArgs) {
-	const result = spawnSync(target, targetArgs, { stdio: "inherit" });
+	// AOT executables exit 1 when BUN_OPTIONS carries --preload; the plain
+	// binary tolerates it. Scrub so agent-harness preloads cannot kill the
+	// compiled binary before it starts (children inherit the scrubbed env).
+	const env = { ...process.env };
+	delete env.BUN_OPTIONS;
+	const result = spawnSync(target, targetArgs, { stdio: "inherit", env });
 	if (result.signal) process.kill(process.pid, result.signal);
 	process.exit(result.status ?? 1);
 }

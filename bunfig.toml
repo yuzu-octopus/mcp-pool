@@ -1,2 +1,10 @@
 [fmt]
 useTabs = true
+
+[lint]
+typeAware = true
+
+[lint.rules]
+# SDK setRequestHandler callbacks and transport fakes must return promises;
+# async-without-await is the correct idiom there, not a missing await.
+"@typescript-eslint/require-await" = "off"

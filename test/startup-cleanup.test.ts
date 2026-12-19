@@ -81,7 +81,13 @@ test("closes started pools when a later pool fails startup", async () => {
 			{ capabilities: {} },
 		);
 
-		await expect(client.connect(transport)).rejects.toThrow();
+		let connectThrew = false;
+		try {
+			await client.connect(transport);
+		} catch {
+			connectThrew = true;
+		}
+		expect(connectThrew).toBe(true);
 		await waitForClosed(lifecycleFile);
 		expect(readFileSync(lifecycleFile, "utf8")).toBe("closed");
 	} finally {
@@ -113,7 +119,7 @@ test("--local exits once the client closes stdin", async () => {
 		stderr: "ignore",
 	});
 	try {
-		proc.stdin.write(
+		await proc.stdin.write(
 			`${JSON.stringify({
 				jsonrpc: "2.0",
 				id: 1,
@@ -127,7 +133,7 @@ test("--local exits once the client closes stdin", async () => {
 		);
 		// First stdout chunk is the initialize reply: the session is live.
 		await proc.stdout.getReader().read();
-		proc.stdin.end();
+		await proc.stdin.end();
 		const exit = await Promise.race([
 			proc.exited,
 			new Promise((r) => setTimeout(() => r("still running"), 5_000)),

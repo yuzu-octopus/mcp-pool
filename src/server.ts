@@ -302,8 +302,8 @@ type PoolSetHandlers = ReturnType<typeof createPoolSetHandlers>;
 /** Handler set shared by every Server built over the same pools. */
 function createPoolSetHandlers(state: PoolSetState) {
 	return {
-		listTools: async () => {
-			return { tools: ensureFreshLists(state).tools };
+		listTools: () => {
+			return Promise.resolve({ tools: ensureFreshLists(state).tools });
 		},
 
 		callTool: async (request: CallToolRequest) => {
@@ -349,8 +349,8 @@ function createPoolSetHandlers(state: PoolSetState) {
 			};
 		},
 
-		listPrompts: async () => {
-			return { prompts: ensureFreshLists(state).prompts };
+		listPrompts: () => {
+			return Promise.resolve({ prompts: ensureFreshLists(state).prompts });
 		},
 
 		getPrompt: async (request: GetPromptRequest) => {
@@ -391,14 +391,16 @@ function createPoolSetHandlers(state: PoolSetState) {
 			return result;
 		},
 
-		listResources: async () => {
-			return { resources: ensureFreshLists(state).resources };
+		listResources: () => {
+			return Promise.resolve({
+				resources: ensureFreshLists(state).resources,
+			});
 		},
 
-		listTemplates: async () => {
-			return {
+		listTemplates: () => {
+			return Promise.resolve({
 				resourceTemplates: ensureFreshLists(state).templates,
-			};
+			});
 		},
 
 		readResource: async (request: ReadResourceRequest) => {
@@ -480,9 +482,7 @@ function createPoolSetHandlers(state: PoolSetState) {
 		},
 
 		complete: async (request: CompleteRequest) => {
-			const ref = request.params.ref as
-				| { type: "ref/prompt"; name: string }
-				| { type: "ref/resource"; uri: string };
+			const ref = request.params.ref;
 			let pool: Pool | undefined;
 			if (ref.type === "ref/prompt") {
 				const split = splitPrefix(ref.name, "prompt");

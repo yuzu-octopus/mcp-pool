@@ -65,14 +65,14 @@ function getTools() {
 	const raw = process.env.TEST_TOOLS_JSON;
 	if (!raw) return defaultTools;
 	try {
-		const parsed = JSON.parse(raw);
+		const parsed = JSON.parse(raw) as typeof defaultTools;
 		return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultTools;
 	} catch {
 		return defaultTools;
 	}
 }
 
-function getPrompts(): Array<{
+type PromptDef = {
 	name: string;
 	description?: string;
 	arguments?: Array<{
@@ -80,26 +80,30 @@ function getPrompts(): Array<{
 		description?: string;
 		required?: boolean;
 	}>;
-}> {
+};
+
+function getPrompts(): PromptDef[] {
 	const raw = process.env.TEST_PROMPTS_JSON;
 	if (!raw) return [];
 	try {
-		const parsed = JSON.parse(raw);
+		const parsed = JSON.parse(raw) as PromptDef[];
 		return Array.isArray(parsed) ? parsed : [];
 	} catch {
 		return [];
 	}
 }
 
-function getResources(): Array<{
+type ResourceDef = {
 	uri: string;
 	name: string;
 	mimeType?: string;
-}> {
+};
+
+function getResources(): ResourceDef[] {
 	const raw = process.env.TEST_RESOURCES_JSON;
 	if (!raw) return [];
 	try {
-		const parsed = JSON.parse(raw);
+		const parsed = JSON.parse(raw) as ResourceDef[];
 		return Array.isArray(parsed) ? parsed : [];
 	} catch {
 		return [];
@@ -217,9 +221,7 @@ if (offerResources) {
 
 if (offerCompletions) {
 	server.setRequestHandler(CompleteRequestSchema, async (request) => {
-		const ref = request.params.ref as
-			| { type: "ref/prompt"; name: string }
-			| { type: "ref/resource"; uri: string };
+		const ref = request.params.ref;
 		const argValue =
 			typeof request.params.argument?.value === "string"
 				? request.params.argument.value

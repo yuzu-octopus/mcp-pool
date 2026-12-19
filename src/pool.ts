@@ -535,16 +535,15 @@ export class Pool {
 				this.toolCatalogHash = hashToolCatalog(tools);
 			}
 			if (wantPrompts && promptRes) {
-				const prompts = (promptRes.prompts ?? []) as Prompt[];
+				const prompts = promptRes.prompts ?? [];
 				this.cachedPrompts = prompts;
 				this.promptCatalogHash = hashPromptCatalog(prompts);
 			}
 			if (wantResources && resRes) {
-				this.cachedResources = (resRes.resources ?? []) as Resource[];
+				this.cachedResources = resRes.resources ?? [];
 			}
 			if (wantResources && tmplRes) {
-				const templates = (tmplRes.resourceTemplates ??
-					[]) as ResourceTemplate[];
+				const templates = tmplRes.resourceTemplates ?? [];
 				this.cachedTemplates = templates;
 				this.templateMatchers = templates.map((t) =>
 					templateToRegExp(t.uriTemplate),
@@ -703,7 +702,7 @@ export class Pool {
 				...this.baseEnv,
 				...this.config.env,
 				...this.config.keys[keyIndex],
-			} as Record<string, string>,
+			},
 			cwd: this.config.cwd,
 		});
 	}
@@ -758,11 +757,10 @@ export class Pool {
 				}),
 				timeout,
 			]);
-			tools = (handshake.tools?.tools ?? []) as Tool[];
-			prompts = (handshake.prompts?.prompts ?? []) as Prompt[];
-			resources = (handshake.resources?.resources ?? []) as Resource[];
-			templates = (handshake.templates?.resourceTemplates ??
-				[]) as ResourceTemplate[];
+			tools = handshake.tools?.tools ?? [];
+			prompts = handshake.prompts?.prompts ?? [];
+			resources = handshake.resources?.resources ?? [];
+			templates = handshake.templates?.resourceTemplates ?? [];
 			this.upstreamCapabilities = handshake.caps;
 			client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
 				this.fireListChanged("tools");
@@ -892,8 +890,8 @@ function notStartedError(poolName: string): RouteError {
 function isUpstreamReply(err: unknown): err is McpError {
 	return (
 		err instanceof McpError &&
-		err.code !== ErrorCode.ConnectionClosed &&
-		err.code !== ErrorCode.RequestTimeout
+		!Object.is(err.code, ErrorCode.ConnectionClosed) &&
+		!Object.is(err.code, ErrorCode.RequestTimeout)
 	);
 }
 
@@ -1004,7 +1002,9 @@ function stringifyContent(content: unknown): string {
 	if (typeof content === "string") return content;
 	if (Array.isArray(content)) {
 		return content
-			.map((c: Record<string, unknown>) => String(c.text ?? ""))
+			.map((c: Record<string, unknown>) =>
+				typeof c.text === "string" ? c.text : "",
+			)
 			.join("\n");
 	}
 	return JSON.stringify(content);

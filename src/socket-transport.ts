@@ -28,9 +28,9 @@ export class SocketTransport implements Transport {
 		this.socket = socket;
 	}
 
-	async start(): Promise<void> {
+	start(): Promise<void> {
 		if (this.started) {
-			throw new Error("SocketTransport already started");
+			return Promise.reject(new Error("SocketTransport already started"));
 		}
 		this.started = true;
 
@@ -41,6 +41,7 @@ export class SocketTransport implements Transport {
 			this.closed = true;
 			this.onclose?.();
 		});
+		return Promise.resolve();
 	}
 
 	async send(message: JSONRPCMessage): Promise<void> {
@@ -55,11 +56,13 @@ export class SocketTransport implements Transport {
 		});
 	}
 
-	async close(): Promise<void> {
-		if (this.closed) return;
-		this.closed = true;
-		this.socket.destroy();
-		this.onclose?.();
+	close(): Promise<void> {
+		if (!this.closed) {
+			this.closed = true;
+			this.socket.destroy();
+			this.onclose?.();
+		}
+		return Promise.resolve();
 	}
 
 	private onData(chunk: Buffer): void {
